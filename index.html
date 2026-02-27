@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Balanceador Químico Pro</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#0f172a;
+    color:white;
+    text-align:center;
+}
+
+h1{ margin-top:20px; }
+
+.ecuacion-container{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    margin:30px;
+    font-size:28px;
+}
+
+.lado{
+    border:2px solid white;
+    padding:10px;
+    width:320px;
+    min-height:50px;
+    cursor:text;
+}
+
+.flecha{
+    margin:0 20px;
+    font-size:30px;
+}
+
+.cursor{
+    display:inline-block;
+    width:2px;
+    background:white;
+    animation:blink 1s infinite;
+    height:1em;
+    vertical-align:bottom;
+}
+
+@keyframes blink{
+    50%{opacity:0;}
+}
+
+.periodica{
+    display:grid;
+    grid-template-columns: repeat(18, 1fr);
+    gap:3px;
+    margin:20px;
+    font-size:12px;
+}
+
+.elemento{
+    background:#1e293b;
+    padding:5px;
+    cursor:pointer;
+}
+
+.elemento:hover{
+    background:#334155;
+}
+
+.teclado button{
+    width:60px;
+    height:50px;
+    margin:5px;
+    font-size:18px;
+    cursor:pointer;
+}
+
+.balanceado{
+    color:#22c55e;
+    font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Balanceador De Ecuaciones - Hecho En CBTis 217, Por Alumnos De Alimentos</h1>
+
+<div class="ecuacion-container">
+    <div id="reactivos" class="lado"></div>
+    <div class="flecha">→</div>
+    <div id="productos" class="lado"></div>
+</div>
+
+<div id="mensaje" style="margin-top:10px;font-size:18px;color:#f87171;"></div>
+
+<h2>Tabla Periódica</h2>
+<div class="periodica" id="tabla"></div>
+
+<h2>Teclado</h2>
+<div class="teclado">
+    <div>
+        <button onclick="setModo('coef')">Coef</button>
+        <button onclick="setModo('sub')">Sub</button>
+        <button onclick="agregar('+')">+</button>
+        <button onclick="agregar('(')">(</button>
+        <button onclick="agregar(')')">)</button>
+        <button onclick="borrar()">⌫</button>
+        <button onclick="limpiar()">C</button>
+        <button onclick="balancear()">=</button>
+    </div>
+    <div id="numeros"></div>
+</div>
+
+<script>
+
+let ladoActual = "reactivos";
+let modo = "coef";
+
+let contenido = {
+    reactivos: [],
+    productos: []
+};
+
+function render(){
+    ["reactivos","productos"].forEach(l=>{
+        const div=document.getElementById(l);
+        div.innerHTML="";
+        contenido[l].forEach(item=>{
+            if(item.tipo==="sub"){
+                div.innerHTML += "<sub>"+item.valor+"</sub>";
+            }else{
+                div.innerHTML += item.valor;
+            }
+        });
+        if(l===ladoActual){
+            div.innerHTML += "<span class='cursor'></span>";
+        }
+    });
+}
+
+document.getElementById("reactivos").onclick=()=>{
+    ladoActual="reactivos";
+    render();
+};
+document.getElementById("productos").onclick=()=>{
+    ladoActual="productos";
+    render();
+};
+
+function setModo(m){ modo=m; }
+
+function agregar(valor){
+    if(modo==="sub" && !isNaN(valor)){
+        contenido[ladoActual].push({tipo:"sub", valor});
+    }else{
+        contenido[ladoActual].push({tipo:"normal", valor});
+    }
+    render();
+}
+
+function borrar(){
+    contenido[ladoActual].pop();
+    render();
+}
+
+function limpiar(){
+    contenido.reactivos=[];
+    contenido.productos=[];
+    mostrarMensaje("");
+    render();
+}
+
+function mostrarMensaje(msg){
+    document.getElementById("mensaje").textContent = msg;
+}
+
+/////////////////////////////
+// TABLA PERIÓDICA
+/////////////////////////////
+
+const elementos=[ "H","He","Li","Be","B","C","N","O","F","Ne",
+"Na","Mg","Al","Si","P","S","Cl","Ar",
+"K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn",
+"Ga","Ge","As","Se","Br","Kr",
+"Rb","Sr","Y","Zr","Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd",
+"In","Sn","Sb","Te","I","Xe",
+"Cs","Ba","La","Ce","Pr","Nd","Pm","Sm","Eu","Gd","Tb","Dy",
+"Ho","Er","Tm","Yb","Lu","Hf","Ta","W","Re","Os","Ir","Pt",
+"Au","Hg","Tl","Pb","Bi","Po","At","Rn",
+"Fr","Ra","Ac","Th","Pa","U","Np","Pu","Am","Cm","Bk","Cf",
+"Es","Fm","Md","No","Lr","Rf","Db","Sg","Bh","Hs","Mt","Ds",
+"Rg","Cn","Nh","Fl","Mc","Lv","Ts","Og"];
+
+const tabla=document.getElementById("tabla");
+
+elementos.forEach(e=>{
+    const div=document.createElement("div");
+    div.className="elemento";
+    div.textContent=e;
+    div.onclick=()=>agregar(e);
+    tabla.appendChild(div);
+});
+
+/////////////////////////////
+// TECLADO NUMÉRICO
+/////////////////////////////
+
+const numerosDiv=document.getElementById("numeros");
+for(let i=0;i<=9;i++){
+    const btn=document.createElement("button");
+    btn.textContent=i;
+    btn.onclick=()=>agregar(i);
+    numerosDiv.appendChild(btn);
+}
+
+/////////////////////////////
+// PARSER QUÍMICO
+/////////////////////////////
+
+function parseFormula(formula) {
+    let stack = [{}];
+    let i = 0;
+
+    while (i < formula.length) {
+        if (formula[i] === "(") {
+            stack.push({});
+            i++;
+        } 
+        else if (formula[i] === ")") {
+            i++;
+            let num = "";
+            while (i < formula.length && /\d/.test(formula[i])) {
+                num += formula[i++];
+            }
+            let multiplier = parseInt(num || "1");
+            let popped = stack.pop();
+            for (let el in popped) {
+                stack[stack.length - 1][el] = 
+                (stack[stack.length - 1][el] || 0) + popped[el] * multiplier;
+            }
+        } 
+        else {
+            let el = formula[i++];
+            if (i < formula.length && /[a-z]/.test(formula[i])) {
+                el += formula[i++];
+            }
+            let num = "";
+            while (i < formula.length && /\d/.test(formula[i])) {
+                num += formula[i++];
+            }
+            let count = parseInt(num || "1");
+            stack[stack.length - 1][el] = 
+            (stack[stack.length - 1][el] || 0) + count;
+        }
+    }
+
+    return stack[0];
+}
+
+/////////////////////////////
+// BALANCEO MATEMÁTICO
+/////////////////////////////
+
+function balancear(){
+
+    const r = document.getElementById("reactivos").innerText.trim();
+    const p = document.getElementById("productos").innerText.trim();
+
+    mostrarMensaje("");
+
+    if(!r || !p){
+        mostrarMensaje("Debes escribir reactivos y productos.");
+        return;
+    }
+
+    const reactivos = r.split("+").map(x=>x.trim()).filter(x=>x);
+    const productos = p.split("+").map(x=>x.trim()).filter(x=>x);
+
+    const compuestos = [...reactivos, ...productos];
+
+    let elementosSet = new Set();
+
+    const formulas = compuestos.map(c=>{
+        const parsed = parseFormula(c);
+        Object.keys(parsed).forEach(e=>elementosSet.add(e));
+        return parsed;
+    });
+
+    const elementos = Array.from(elementosSet);
+
+    const matrix = elementos.map(el=>{
+        return formulas.map((f,i)=>{
+            const val = f[el] || 0;
+            return i < reactivos.length ? val : -val;
+        });
+    });
+
+    let solution;
+
+    try{
+        solution = resolverSistema(matrix);
+    }catch{
+        mostrarMensaje("No se pudo resolver el sistema.");
+        return;
+    }
+
+    if(!solution || solution.some(x => !isFinite(x))){
+        mostrarMensaje("La ecuación no tiene solución válida, revise si la escribió correctamente; en caso de que sí tenga solución, aún está en desarrollo y estamos corrigiendo errores, notificar cualquier error al correo: Contacto_De_Soporte@proton.me.");
+        return;
+    }
+
+    mostrarResultado(reactivos, productos, solution);
+}
+
+function resolverSistema(matrix){
+
+    let m = matrix.map(row=>row.slice());
+    let rows = m.length;
+    let cols = m[0].length;
+
+    for(let i=0;i<rows;i++){
+        for(let j=i+1;j<rows;j++){
+            let factor = (m[j][i]||0)/(m[i][i]||1);
+            for(let k=i;k<cols;k++){
+                m[j][k] -= factor*m[i][k];
+            }
+        }
+    }
+
+    let sol = Array(cols).fill(1);
+
+    for(let i=rows-1;i>=0;i--){
+        let sum=0;
+        for(let j=i+1;j<cols;j++){
+            sum+=m[i][j]*sol[j];
+        }
+        sol[i] = (-sum)/(m[i][i]||1);
+    }
+
+    const lcm = encontrarMCM(sol.map(x=>Math.abs(x)));
+    sol = sol.map(x=>Math.round(x*lcm));
+
+    return sol;
+}
+
+function encontrarMCM(nums){
+    function mcd(a,b){ return b ? mcd(b,a%b) : a; }
+    function mcm(a,b){ return a*b/mcd(a,b); }
+    return nums.reduce((a,b)=>mcm(a,b));
+}
+
+function mostrarResultado(r,p,coef){
+
+    let salidaR="";
+    let salidaP="";
+
+    r.forEach((comp,i)=>{
+        salidaR += `<span class="balanceado">${coef[i]}</span>${comp}`;
+        if(i<r.length-1) salidaR+=" + ";
+    });
+
+    p.forEach((comp,i)=>{
+        salidaP += `<span class="balanceado">${coef[i+r.length]}</span>${comp}`;
+        if(i<p.length-1) salidaP+=" + ";
+    });
+
+    document.getElementById("reactivos").innerHTML=salidaR;
+    document.getElementById("productos").innerHTML=salidaP;
+}
+
+render();
+
+</script>
+</body>
+</html>
